@@ -8,7 +8,7 @@ class Settings(BaseSettings):
 
     #LMM
     GROQ_API_KEY: str = ""
-    GROQ_MODEL : str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     #External APIs
     TAVILY_API_KEY: str = ""
