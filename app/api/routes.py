@@ -8,7 +8,7 @@ router = APIRouter()
 @router.get("/")
 def home():
     return {
-        "massage": "Chào mừng bạn đến với TravelBrain",
+        "message": "Chào mừng bạn đến với TravelBrain",
         "status": "Đang hoạt động"
     }
 @router.get("/health")
