@@ -1,5 +1,8 @@
-from pydantic_settings import BaseSettings,SettingsConfigDict
 
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 class Settings(BaseSettings):
     APP_NAME: str = "TravelBrain - Trợ lý du lịch AI"
@@ -19,7 +22,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./travelbrain.db"
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )
