@@ -1,7 +1,9 @@
 from fastapi import APIRouter, HTTPException
 
-from app.schemas.travel import TravelRequest, ChatRequest
+from app.schemas.travel import ChatRequest, TravelRequest, TravelResponse
+from graph.workflow import run_travel_planner
 from services.llm_service import generate_response
+
 router = APIRouter()
 
 
@@ -9,43 +11,93 @@ router = APIRouter()
 def home():
     return {
         "message": "Chào mừng bạn đến với TravelBrain",
-        "status": "Đang hoạt động"
+        "status": "Đang hoạt động",
     }
+
+
 @router.get("/health")
 def health_check():
     return {
         "status": "Hoạt động tốt",
-        "message": "Hệ thống trợ lý du lịch đã sẵn sàng"
+        "message": "Hệ thống trợ lý du lịch đã sẵn sàng",
     }
+
+
 @router.get("/info")
 def app_info():
     return {
-        "name" : "TravelBrain",
-        "description" : "Trợ lý AI lập kế hoạch du lịch",
-        "Language": "Tiếng Việt",
-        "version": "1.0.0"
+        "name": "TravelBrain",
+        "description": "Trợ lý AI lập kế hoạch du lịch",
+        "language": "Tiếng Việt",
+        "version": "1.0.0",
     }
+
 
 @router.post("/trips/validate")
 def validate_travel_request(request: TravelRequest):
     return {
-        "message":"Thông tin chuyến đi hợp lệ",
-        "travel_information" : request.model_dump()
+        "message": "Thông tin chuyến đi hợp lệ",
+        "travel_information": request.model_dump(),
     }
+
+
+@router.post("/trips/plan", response_model=TravelResponse)
+def plan_trip(request: TravelRequest):
+    """Chạy toàn bộ workflow 6 Agent để lập kế hoạch du lịch."""
+    try:
+        result = run_travel_planner(
+            departure=request.departure,
+            destination=request.destination,
+            duration=request.duration,
+            budget=request.budget,
+            preferences=request.preferences,
+            departure_iata=request.departure_iata,
+            destination_iata=request.destination_iata,
+        )
+
+        return TravelResponse(
+            message="Lập kế hoạch du lịch thành công",
+            departure=request.departure,
+            destination=request.destination,
+            duration=request.duration,
+            budget=request.budget,
+            budget_plan=result.get("budget_plan", {}),
+            destination_info=result.get("destination_info", {}),
+            weather_info=result.get("weather_info", {}),
+            flight_info=result.get("flight_info", {}),
+            hotel_info=result.get("hotel_info", {}),
+            activity_info=result.get("activity_info", {}),
+            itinerary=result.get("itinerary", ""),
+            errors=result.get("errors", []),
+        )
+    except Exception as e:
+        print("PLAN TRIP ERROR:", repr(e))
+        raise HTTPException(
+            status_code=500,
+            detail="Không thể lập kế hoạch du lịch. Vui lòng thử lại.",
+        )
+
+
 @router.post("/ai/chat")
 def chat_with_ai(request: ChatRequest):
     try:
-        answer = generate_response(request.message)
+        prompt = request.message
+        if request.context:
+            prompt = (
+                f"Ngữ cảnh chuyến đi hiện tại:\n{request.context}\n\n"
+                f"Câu hỏi của người dùng:\n{request.message}"
+            )
+
+        answer = generate_response(prompt)
 
         return {
             "message": "AI đã xử lý yêu cầu thành công",
             "question": request.message,
-            "answer": answer
+            "answer": answer,
         }
-
     except Exception as e:
         print("GROQ ERROR:", repr(e))
         raise HTTPException(
             status_code=502,
-            detail="Không thể kết nối đến dịch vụ AI. Vui lòng thử lại."
+            detail="Không thể kết nối đến dịch vụ AI. Vui lòng thử lại.",
         )
