@@ -3,7 +3,12 @@ from fastapi import APIRouter, HTTPException
 from app.schemas.travel import ChatRequest, TravelRequest, TravelResponse
 from graph.workflow import run_travel_planner
 from services.llm_service import generate_response
+import json
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
+from database.connection import get_db
+from database.models import Trip
 router = APIRouter()
 
 
@@ -42,7 +47,7 @@ def validate_travel_request(request: TravelRequest):
 
 
 @router.post("/trips/plan", response_model=TravelResponse)
-def plan_trip(request: TravelRequest):
+def plan_trip(request: TravelRequest,db: Session = Depends(get_db)):
     """Chạy toàn bộ workflow 6 Agent để lập kế hoạch du lịch."""
     try:
         result = run_travel_planner(
@@ -54,7 +59,18 @@ def plan_trip(request: TravelRequest):
             departure_iata=request.departure_iata,
             destination_iata=request.destination_iata,
         )
-
+        trip = Trip(
+            departure=request.departure,
+            destination=request.destination,
+            duration=request.duration,
+            budget=request.budget,
+            preferences=request.preferences,
+            budget_plan_json=json.dumps(result.get("budget_plan", {}), ensure_ascii=False),
+            itinerary=result.get("itinerary", ""),
+        )
+        db.add(trip)
+        db.commit()
+        db.refresh(trip)
         return TravelResponse(
             message="Lập kế hoạch du lịch thành công",
             departure=request.departure,
@@ -101,3 +117,51 @@ def chat_with_ai(request: ChatRequest):
             status_code=502,
             detail="Không thể kết nối đến dịch vụ AI. Vui lòng thử lại.",
         )
+@router.get("/trips")
+def list_trips(db: Session = Depends(get_db)):
+    """Lấy danh sách các chuyến đi đã lưu (mới nhất lên đầu)."""
+    trips = db.query(Trip).order_by(Trip.created_at.desc()).all()
+    return [
+        {
+            "id": t.id,
+            "departure": t.departure,
+            "destination": t.destination,
+            "duration": t.duration,
+            "budget": t.budget,
+            "preferences": t.preferences,
+            "created_at": t.created_at.isoformat(),
+        }
+        for t in trips
+    ]
+
+
+@router.get("/trips/{trip_id}")
+def get_trip(trip_id: int, db: Session = Depends(get_db)):
+    """Xem chi tiết 1 chuyến đi đã lưu."""
+    trip = db.query(Trip).filter(Trip.id == trip_id).first()
+    if not trip:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chuyến đi.")
+
+    return {
+        "id": trip.id,
+        "departure": trip.departure,
+        "destination": trip.destination,
+        "duration": trip.duration,
+        "budget": trip.budget,
+        "preferences": trip.preferences,
+        "budget_plan": json.loads(trip.budget_plan_json),
+        "itinerary": trip.itinerary,
+        "created_at": trip.created_at.isoformat(),
+    }
+
+
+@router.delete("/trips/{trip_id}")
+def delete_trip(trip_id: int, db: Session = Depends(get_db)):
+    """Xóa 1 chuyến đi đã lưu."""
+    trip = db.query(Trip).filter(Trip.id == trip_id).first()
+    if not trip:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chuyến đi.")
+
+    db.delete(trip)
+    db.commit()
+    return {"message": f"Đã xóa chuyến đi #{trip_id}"}
