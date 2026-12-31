@@ -1,5 +1,3 @@
-from fastapi import APIRouter, HTTPException
-
 from app.schemas.travel import ChatRequest, TravelRequest, TravelResponse
 from graph.workflow import run_travel_planner
 from services.llm_service import generate_response
@@ -9,6 +7,9 @@ from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import Trip
+
+from database.models import ChatMessage, Trip
+
 router = APIRouter()
 
 
@@ -72,6 +73,7 @@ def plan_trip(request: TravelRequest,db: Session = Depends(get_db)):
         db.commit()
         db.refresh(trip)
         return TravelResponse(
+            trip_id=trip.id,
             message="Lập kế hoạch du lịch thành công",
             departure=request.departure,
             destination=request.destination,
@@ -95,19 +97,26 @@ def plan_trip(request: TravelRequest,db: Session = Depends(get_db)):
 
 
 @router.post("/ai/chat")
-def chat_with_ai(request: ChatRequest):
+def chat_with_ai(request: ChatRequest, db: Session = Depends(get_db)):
     try:
         prompt = request.message
         if request.context:
             prompt = (
-                f"Ngữ cảnh chuyến đi hiện tại:\n{request.context}\n\n"
+                f"Ngữ cảnh chuyến đi hiện tại:\n{request.context[:3000]}\n\n"
                 f"Câu hỏi của người dùng:\n{request.message}"
             )
 
         answer = generate_response(prompt)
 
+        # Nếu có trip_id thì lưu cả 2 tin nhắn vào bảng chat_messages
+        if request.trip_id is not None:
+            db.add(ChatMessage(trip_id=request.trip_id, role="user", content=request.message))
+            db.add(ChatMessage(trip_id=request.trip_id, role="assistant", content=answer))
+            db.commit()
+
         return {
             "message": "AI đã xử lý yêu cầu thành công",
+            "trip_id": request.trip_id,
             "question": request.message,
             "answer": answer,
         }
@@ -117,6 +126,7 @@ def chat_with_ai(request: ChatRequest):
             status_code=502,
             detail="Không thể kết nối đến dịch vụ AI. Vui lòng thử lại.",
         )
+
 @router.get("/trips")
 def list_trips(db: Session = Depends(get_db)):
     """Lấy danh sách các chuyến đi đã lưu (mới nhất lên đầu)."""
@@ -165,3 +175,22 @@ def delete_trip(trip_id: int, db: Session = Depends(get_db)):
     db.delete(trip)
     db.commit()
     return {"message": f"Đã xóa chuyến đi #{trip_id}"}
+
+@router.get("/trips/{trip_id}/messages")
+def list_trip_messages(trip_id: int, db: Session = Depends(get_db)):
+    """Lấy toàn bộ lịch sử chat của 1 chuyến đi (cũ đến mới)."""
+    messages = (
+        db.query(ChatMessage)
+        .filter(ChatMessage.trip_id == trip_id)
+        .order_by(ChatMessage.created_at.asc())
+        .all()
+    )
+    return [
+        {
+            "id": m.id,
+            "role": m.role,
+            "content": m.content,
+            "created_at": m.created_at.isoformat(),
+        }
+        for m in messages
+    ]

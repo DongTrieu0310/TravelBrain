@@ -1,5 +1,4 @@
 from typing import Optional
-
 from pydantic import BaseModel, Field
 
 
@@ -38,4 +37,25 @@ class ChatRequest(BaseModel):
     context: Optional[str] = Field(
         default=None,
         description="Ngữ cảnh chuyến đi (vd: lịch trình vừa lập) để AI trả lời sát hơn",
+    )
+
+class TravelResponse(BaseModel):
+    trip_id: Optional[int] = None
+    message: str
+    # ... giữ nguyên các trường cũ ...
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(
+        ...,
+        min_length=1,
+        description="Câu hỏi hoặc yêu cầu du lịch của người dùng",
+    )
+    context: Optional[str] = Field(
+        default=None,
+        description="Ngữ cảnh chuyến đi (vd: lịch trình vừa lập) để AI trả lời sát hơn",
+    )
+    trip_id: Optional[int] = Field(
+        default=None,
+        description="ID chuyến đi để lưu lịch sử chat vào Database",
     )
