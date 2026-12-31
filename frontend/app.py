@@ -1,7 +1,8 @@
+import os
 import httpx
 import streamlit as st
 
-API_BASE = "http://127.0.0.1:8000/api"
+API_BASE = os.getenv("API_BASE", "http://127.0.0.1:8000/api")
 
 st.set_page_config(page_title="TravelBrain - Trợ lý du lịch AI", layout="wide")
 st.title("TravelBrain — Trợ lý du lịch AI")
