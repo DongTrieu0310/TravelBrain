@@ -86,6 +86,7 @@ def plan_trip(request: TravelRequest,db: Session = Depends(get_db)):
             hotel_info=result.get("hotel_info", {}),
             activity_info=result.get("activity_info", {}),
             itinerary=result.get("itinerary", ""),
+            itinerary_structured=result.get("itinerary_structured", {}),  # <-- thêm đúng dòng này
             errors=result.get("errors", []),
         )
     except Exception as e:
