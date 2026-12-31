@@ -26,9 +26,11 @@ class TravelState(TypedDict, total=False):
 
     # --- 4. Kết quả tổng hợp cuối cùng ---
     itinerary: str           # itinerary_agent
+    itinerary_structured: dict
 
     # --- 5. Ghi nhận lỗi nếu có agent gặp sự cố ---
     errors: Annotated[list[str], operator.add]
+
 
 
 def create_initial_state(
@@ -56,5 +58,6 @@ def create_initial_state(
         "hotel_info": {},
         "activity_info": {},
         "itinerary": "",
+        "itinerary_structured": {},
         "errors": [],
     }

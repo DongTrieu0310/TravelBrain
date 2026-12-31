@@ -1,5 +1,5 @@
 from groq import Groq
-
+import json
 from config.settings import settings
 
 DEFAULT_SYSTEM_PROMPT = (
@@ -36,3 +36,24 @@ def generate_response(prompt: str, system_prompt: str | None = None) -> str:
     )
 
     return response.choices[0].message.content or ""
+
+def generate_json_response(prompt: str, system_prompt: str | None = None) -> dict:
+    """Gửi prompt tới Groq và ép AI trả về JSON chuẩn (dict)."""
+    client = get_groq_client()
+
+    sys_msg = (
+        (system_prompt or DEFAULT_SYSTEM_PROMPT)
+        + " Chỉ trả về JSON hợp lệ, không kèm giải thích bên ngoài JSON."
+    )
+
+    response = client.chat.completions.create(
+        model=settings.GROQ_MODEL,
+        messages=[
+            {"role": "system", "content": sys_msg},
+            {"role": "user", "content": prompt},
+        ],
+        response_format={"type": "json_object"},
+    )
+
+    content = response.choices[0].message.content or "{}"
+    return json.loads(content)

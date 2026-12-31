@@ -164,18 +164,6 @@ def get_trip(trip_id: int, db: Session = Depends(get_db)):
         "created_at": trip.created_at.isoformat(),
     }
 
-
-@router.delete("/trips/{trip_id}")
-def delete_trip(trip_id: int, db: Session = Depends(get_db)):
-    """Xóa 1 chuyến đi đã lưu."""
-    trip = db.query(Trip).filter(Trip.id == trip_id).first()
-    if not trip:
-        raise HTTPException(status_code=404, detail="Không tìm thấy chuyến đi.")
-
-    db.delete(trip)
-    db.commit()
-    return {"message": f"Đã xóa chuyến đi #{trip_id}"}
-
 @router.get("/trips/{trip_id}/messages")
 def list_trip_messages(trip_id: int, db: Session = Depends(get_db)):
     """Lấy toàn bộ lịch sử chat của 1 chuyến đi (cũ đến mới)."""
@@ -194,3 +182,15 @@ def list_trip_messages(trip_id: int, db: Session = Depends(get_db)):
         }
         for m in messages
     ]
+
+@router.delete("/trips/{trip_id}")
+def delete_trip(trip_id: int, db: Session = Depends(get_db)):
+    """Xóa 1 chuyến đi đã lưu."""
+    trip = db.query(Trip).filter(Trip.id == trip_id).first()
+    if not trip:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chuyến đi.")
+
+    db.delete(trip)
+    db.commit()
+    return {"message": f"Đã xóa chuyến đi #{trip_id}"}
+
