@@ -79,31 +79,3 @@ docker compose up --build
 ```cmd
 pytest -v
 ```
-pip install -r requirements.txt
-copy .env.example .env
-
-Điền API keys của bạn vào file .env:
-GROQ_API_KEY=your_groq_api_key
-TAVILY_API_KEY=your_tavily_api_key
-OPENWEATHER_API_KEY=your_openweather_api_key
-AVIATIONSTACK_API_KEY=your_aviationstack_api_key
-DATABASE_URL=sqlite:///./travelbrain.db
-
-1. Chạy Backend (FastAPI)
-uvicorn app.main:app --reload
-Swagger UI: http://127.0.0.1:8000/docs
-2. Chạy Frontend
-streamlit run frontend/app.py
-Mở http://localhost:8501
-3. Chạy bằng Docker (tùy chọn)
-docker compose up --build
-
-Các API Chính 
-Method	Endpoint	                    Mô tả
-GET	/api/health                         Kiểm tra trạng thái server
-POST	/api/trips/plan	                Chạy 6 Agent lập lịch trình & lưu vào SQLite
-POST	/api/ai/chat	                Hỏi đáp AI theo ngữ cảnh (lưu lịch sử theo trip_id)
-GET	/api/trips	                        Danh sách các chuyến đi đã lưu
-GET	/api/trips/{trip_id}	            Chi tiết 1 chuyến đi
-GET	/api/trips/{trip_id}/messages	    Lịch sử chat của chuyến đi
-DELETE	/api/trips/{trip_id}	        Xóa chuyến đi
